@@ -13,10 +13,45 @@ connections = {}  # username -> socket of the chat connection
 send_locks = {}   # username -> lock so two threads never write to one socket at once
 
 
-def add_connection(username, conn):
+def add_connection(username, conn, outgoing):
+    """Register a chat connection. Returns True if conn is kept.
+
+    If both peers run /chat at the same moment there are two connections.
+    Both sides apply the same rule so they keep the same one: the connection
+    opened by the peer whose name sorts first wins. The other one gets a DUP
+    message and is closed quietly.
+    """
+    # Is a connection opened by us the preferred one?
+    we_open_preferred = config.USERNAME < username
     with connections_lock:
-        connections[username] = conn
-        send_locks[username] = threading.Lock()
+        existing = connections.get(username)
+        if existing is None or outgoing == we_open_preferred:
+            loser, loser_lock = existing, send_locks.get(username)
+            connections[username] = conn
+            send_locks[username] = threading.Lock()
+            kept = True
+        else:
+            loser, loser_lock = conn, None
+            kept = False
+
+    if loser is not None:
+        _discard_duplicate(loser, loser_lock)
+    return kept
+
+
+def _discard_duplicate(conn, lock):
+    """Tell the peer this connection is a duplicate and stop sending on it.
+    Its receiver thread keeps reading until the peer closes, so nothing
+    already in flight is lost."""
+    try:
+        if lock is None:
+            send_message(conn, "DUP")
+        else:
+            with lock:
+                send_message(conn, "DUP")
+        conn.shutdown(socket.SHUT_WR)
+    except OSError:
+        pass
 
 
 def get_connection(username):
@@ -82,8 +117,9 @@ def handle_incoming(conn, addr):
             conn.close()
             return
         conn.settimeout(None)
-        add_connection(username, conn)
-        info(f"{username} connected to you ({addr[0]}). Type /chat {username} to reply.")
+        if add_connection(username, conn, outgoing=False) and \
+                messaging.get_current_chat() != username:
+            info(f"{username} connected to you ({addr[0]}). Type /chat {username} to reply.")
         receive_loop(username, conn)
     elif msg_type == "FILE":
         receive_file(conn, payload)
@@ -102,7 +138,9 @@ def connect_to_peer(username, ip, port):
         client.close()
         raise
     client.settimeout(None)
-    add_connection(username, client)
+    # The receiver runs even if this turns out to be a duplicate, so it can
+    # read anything the peer sent before it saw our DUP.
+    add_connection(username, client, outgoing=True)
     threading.Thread(target=receive_loop, args=(username, client), daemon=True).start()
     return client
 
@@ -120,13 +158,17 @@ def receive_loop(username, conn):
             elif msg_type == "BYE":
                 reason = "left the chat"
                 break
+            elif msg_type == "DUP":
+                reason = None  # duplicate connection: close quietly
+                break
             # unknown message types are ignored
     except OSError:  # ConnectionError, ProtocolError, socket closed
         pass
     finally:
         was_active = _remove_connection(username, conn)
         _close_socket(conn)
-        if was_active:  # stay quiet if we closed it ourselves (/leave, /quit)
+        # stay quiet if we closed it ourselves (/leave, /quit) or it was a duplicate
+        if was_active and reason:
             info(f"{username} {reason}.")
             if messaging.clear_current_chat_if(username):
                 info("Chat closed. Back to the main prompt.")

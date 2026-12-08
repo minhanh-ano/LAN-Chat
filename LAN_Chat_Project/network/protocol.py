@@ -6,6 +6,8 @@ Message types:
     IDENTITY|n|<username>                   first message on a chat connection
     MSG|n|<text>                            chat message
     BYE|0|                                  peer closes the chat
+    DUP|0|                                  this connection is a duplicate
+                                            (both peers ran /chat at once)
     FILE|n|<sender>|<filename>|<size>       first message on a file connection,
                                             followed by exactly <size> raw bytes
     FILE_OK|n|<filename>                    receiver saved the file
