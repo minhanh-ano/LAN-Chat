@@ -1,0 +1,33 @@
+========================================
+       LAN CHAT & FILE SHARING
+========================================
+Logged in as Quan (online)
+[*] Listening on TCP port 5000
+[*] Broadcasting presence on UDP port 9999 (255.255.255.255)
+[*] Type /help for commands.
+[?12l[?25h[6n[?2004h[?1l[?25l[0m[?7l[0m[J[0m>[2C[?7h[0m[?12l[?25h[2D[J[0m[?7h[?2004lWARNING: your terminal doesn't support cursor position requests (CPR).
+[?2004h[?25l[0m[?7l[0m[J[0m>[2C[?7h[0m[?12l[?25h[2D[J[0m[?7h[?2004l[?7h[*] Minh is online (192.168.1.26:5000, online)
+[?2004h[?25l[0m[?7l[0m[J[0m>[2C[?7h[0m[?12l[?25h[2D[J[0m[?7h[?2004l[?7h> /chat Minh
+[?2004h[?25l[0m[?7l[0m[J[0m[Quan -> Minh] >[16D[17C[?7h[0m[?12l[?25h[17D[J[0m[?7h[?2004l[?7h[*] Connected to Minh (192.168.1.26:5000)
+[*] Now chatting with Minh
+[?2004h[?25l[0m[?7l[0m[J[0m[Quan -> Minh] >[16D[17C[?7h[0m[?12l[?25h[17D[J[0m[?7h[?2004l[?2004h[?25l[0m[?7l[0m[J[0m[Quan -> Minh] >[16D[17C[?7h[0m[?12l[?25h[17D[J[0m[?7h[?2004l[?7h[Quan] Hi Minh, this is Quan from Ubuntu!
+[?2004h[?25l[0m[?7l[0m[J[0m[Quan -> Minh] >[16D[17C[?7h[0m[?12l[?25h[17D[J[0m[?7h[?2004l[?7h[Minh] helloooo
+[?2004h[?25l[0m[?7l[0m[J[0m[Quan -> Minh] >[16D[17C[?7h[0m[?12l[?25h[17D[J[0m[?7h[?2004l[?7h[Quan] Got it. Send me a file with /send
+[?2004h[?25l[0m[?7l[0m[J[0m[Quan -> Minh] >[16D[17C[?7h[0m[?12l[?25h[17D[J[0m[?7h[?2004l[?7h[*] Receiving slides_from_windows.txt (202 B) from Minh ...
+[?2004h[?25l[0m[?7l[0m[J[0m[Quan -> Minh] >[16D[17C[?7h[0m[?12l[?25h[17D[J[0m[?7h[?2004l[?7h[*] Receiving slides_from_windows.txt ... 25%
+[*] Receiving slides_from_windows.txt ... 50%
+[*] Receiving slides_from_windows.txt ... 75%
+[*] Received slides_from_windows.txt from Minh -> /home/minhanh-ano/Desktop/lan-chat/LAN_Chat_Project/downloads/slides_from_windows (1).txt
+[?2004h[?25l[0m[?7l[0m[J[0m[Quan -> Minh] >[16D[17C[?7h[0m[?12l[?25h[17D[J[0m[?7h[?2004l[?2004h[?25l[0m[?7l[0m[J[0m[Quan -> Minh] >[16D[17C[?7h[0m[?12l[?25h[17D[J[0m[?7h[?2004l[?7h[Quan] File received, sending you one back
+[?2004h[?25l[0m[?7l[0m[J[0m[Quan -> Minh] >[16D[17C[?7h[0m[?12l[?25h[17D[J[0m[?7h[?2004l[?2004h[?25l[0m[?7l[0m[J[0m[Quan -> Minh] >[16D[17C[?7h[0m[?12l[?25h[17D[J[0m[?7h[?2004l[?7h> /send /tmp/claude-1000/s/260518587216/scratchpad/notes_from_ubuntu.txt
+[*] Sending notes_from_ubuntu.txt (25 B) to Minh ...
+[*] Sending notes_from_ubuntu.txt ... 25%
+[*] Sending notes_from_ubuntu.txt ... 50%
+[*] Sending notes_from_ubuntu.txt ... 75%
+[*] Sending notes_from_ubuntu.txt ... 100% Done.
+[?2004h[?25l[0m[?7l[0m[J[0m[Quan -> Minh] >[16D[17C[?7h[0m[?12l[?25h[17D[J[0m[?7h[?2004l[?7h> /status away
+[*] Status changed to away
+[?2004h[?25l[0m[?7l[0m[J[0m[Quan -> Minh] >[16D[17C[?7h[0m[?12l[?25h[17D[J[0m[?7h[?2004l[?7h> /leave
+[?2004h[?25l[0m[?7l[0m[J[0m>[2C[?7h[0m[?12l[?25h[2D[J[0m[?7h[?2004l[?7h[*] Left the chat with Minh.
+[?2004h[?25l[0m[?7l[0m[J[0m>[2C[?7h[0m[?12l[?25h[2D[J[0m[?7h[?2004l[?7h> /quit
+[*] Exiting LAN Chat...
