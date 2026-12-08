@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1300" height="750" viewBox="0 0 1300 750" font-family="DejaVu Sans, Noto Sans, sans-serif">
+<defs>
+ <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#444"/></marker>
+ <marker id="ad" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8a5a00"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="650.0" y="38" text-anchor="middle" font-size="24" font-weight="bold" fill="#1f3a5f">Kiến trúc module – LAN Chat &amp; File Sharing</text>
+<rect x="450" y="70" width="400" height="80" rx="10" fill="#e8f0fb" stroke="#3b6db3" stroke-width="2"/>
+<text x="650.0" y="94.25" text-anchor="middle" font-size="17" font-weight="bold" fill="#1a1a1a">main.py</text>
+<text x="650.0" y="115.25" text-anchor="middle" font-size="14" fill="#333">Giao diện dòng lệnh (prompt_toolkit)</text>
+<text x="650.0" y="136.25" text-anchor="middle" font-size="14" fill="#333">/list  /chat  /send  /leave  /status  /quit</text>
+<rect x="40" y="230" width="330" height="100" rx="10" fill="#e8f0fb" stroke="#3b6db3" stroke-width="2"/>
+<text x="205.0" y="264.25" text-anchor="middle" font-size="17" font-weight="bold" fill="#1a1a1a">network/discovery.py</text>
+<text x="205.0" y="285.25" text-anchor="middle" font-size="14" fill="#333">UDP: phát HELLO, nhận HELLO/BYE</text>
+<text x="205.0" y="306.25" text-anchor="middle" font-size="14" fill="#333">danh sách online, timeout 10s</text>
+<rect x="435" y="230" width="330" height="100" rx="10" fill="#e8f0fb" stroke="#3b6db3" stroke-width="2"/>
+<text x="600.0" y="264.25" text-anchor="middle" font-size="17" font-weight="bold" fill="#1a1a1a">network/connection.py</text>
+<text x="600.0" y="285.25" text-anchor="middle" font-size="14" fill="#333">TCP chat: acceptor, receiver,</text>
+<text x="600.0" y="306.25" text-anchor="middle" font-size="14" fill="#333">gửi MSG, BYE, xử lý kết nối trùng</text>
+<rect x="830" y="230" width="330" height="100" rx="10" fill="#e8f0fb" stroke="#3b6db3" stroke-width="2"/>
+<text x="995.0" y="264.25" text-anchor="middle" font-size="17" font-weight="bold" fill="#1a1a1a">transfer/file_transfer.py</text>
+<text x="995.0" y="285.25" text-anchor="middle" font-size="14" fill="#333">Gửi/nhận file trên kết nối riêng,</text>
+<text x="995.0" y="306.25" text-anchor="middle" font-size="14" fill="#333">% tiến độ, xoá file dở khi lỗi</text>
+<rect x="200" y="420" width="330" height="90" rx="10" fill="#eaf6ec" stroke="#3c8a4c" stroke-width="2"/>
+<text x="365.0" y="449.25" text-anchor="middle" font-size="17" font-weight="bold" fill="#1a1a1a">network/protocol.py</text>
+<text x="365.0" y="470.25" text-anchor="middle" font-size="14" fill="#333">Framing: TYPE|length|payload</text>
+<text x="365.0" y="491.25" text-anchor="middle" font-size="14" fill="#333">read_exact() đọc đủ byte</text>
+<rect x="590" y="420" width="330" height="90" rx="10" fill="#eaf6ec" stroke="#3c8a4c" stroke-width="2"/>
+<text x="755.0" y="449.25" text-anchor="middle" font-size="17" font-weight="bold" fill="#1a1a1a">chat/messaging.py</text>
+<text x="755.0" y="470.25" text-anchor="middle" font-size="14" fill="#333">Lịch sử chat, unread, partner</text>
+<text x="755.0" y="491.25" text-anchor="middle" font-size="14" fill="#333">hiện tại (có lock)</text>
+<rect x="980" y="420" width="280" height="90" rx="10" fill="#eaf6ec" stroke="#3c8a4c" stroke-width="2" stroke-dasharray="7,5"/>
+<text x="1120.0" y="449.25" text-anchor="middle" font-size="17" font-weight="bold" fill="#1a1a1a">utils/helpers.py, config.py</text>
+<text x="1120.0" y="470.25" text-anchor="middle" font-size="14" fill="#333">safe_print (print_lock), hằng số</text>
+<text x="1120.0" y="491.25" text-anchor="middle" font-size="14" fill="#333">dùng chung bởi mọi module</text>
+<rect x="40" y="610" width="330" height="70" rx="10" fill="#fdf3e1" stroke="#c88a1e" stroke-width="2"/>
+<text x="205.0" y="639.75" text-anchor="middle" font-size="17" font-weight="bold" fill="#1a1a1a">Mạng: UDP port 9999</text>
+<text x="205.0" y="660.75" text-anchor="middle" font-size="14" fill="#333">Broadcast 255.255.255.255</text>
+<rect x="435" y="610" width="825" height="70" rx="10" fill="#fdf3e1" stroke="#c88a1e" stroke-width="2"/>
+<text x="847.5" y="639.75" text-anchor="middle" font-size="17" font-weight="bold" fill="#1a1a1a">Mạng: TCP port 5000</text>
+<text x="847.5" y="660.75" text-anchor="middle" font-size="14" fill="#333">1 kết nối chat cho mỗi peer  +  1 kết nối riêng cho mỗi file</text>
+<path d="M560,150 L205,228" fill="none" stroke="#444" stroke-width="2" marker-end="url(#a)"/>
+<path d="M650,150 L600,228" fill="none" stroke="#444" stroke-width="2" marker-end="url(#a)"/>
+<path d="M740,150 L995,228" fill="none" stroke="#444" stroke-width="2" marker-end="url(#a)"/>
+<path d="M850,110 L1200,110 L1200,385 L790,385 L790,418" fill="none" stroke="#444" stroke-width="2" marker-end="url(#a)"/><text x="1010" y="378" font-size="13" fill="#444" font-style="italic">trạng thái chat</text>
+<path d="M520,330 L400,418" fill="none" stroke="#444" stroke-width="2" marker-end="url(#a)"/>
+<path d="M680,330 L720,418" fill="none" stroke="#444" stroke-width="2" marker-end="url(#a)"/>
+<path d="M765,280 L828,280" fill="none" stroke="#444" stroke-width="2" marker-end="url(#a)"/><text x="768" y="270" font-size="13" fill="#444" font-style="italic">receive_file</text>
+<path d="M870,330 L500,418" fill="none" stroke="#444" stroke-width="2" marker-end="url(#a)"/>
+<path d="M300,330 L640,418" fill="none" stroke="#444" stroke-width="2" stroke-dasharray="6,4" marker-end="url(#a)"/><text x="330" y="395" font-size="13" fill="#444" font-style="italic">đếm unread</text>
+<path d="M120,330 L120,608" fill="none" stroke="#8a5a00" stroke-width="2" marker-end="url(#ad)" marker-start="url(#ad)"/>
+<path d="M560,330 L560,608" fill="none" stroke="#8a5a00" stroke-width="2" marker-end="url(#ad)" marker-start="url(#ad)"/>
+<path d="M950,330 L950,608" fill="none" stroke="#8a5a00" stroke-width="2" marker-end="url(#ad)" marker-start="url(#ad)"/>
+<rect x="40" y="712" width="18" height="14" fill="#e8f0fb" stroke="#3b6db3"/><text x="66" y="724" font-size="13">Module chức năng</text>
+<rect x="220" y="712" width="18" height="14" fill="#eaf6ec" stroke="#3c8a4c"/><text x="246" y="724" font-size="13">Module hỗ trợ</text>
+<rect x="380" y="712" width="18" height="14" fill="#fdf3e1" stroke="#c88a1e"/><text x="406" y="724" font-size="13">Socket / mạng</text>
+<line x1="540" y1="719" x2="580" y2="719" stroke="#444" stroke-width="2" marker-end="url(#a)"/><text x="590" y="724" font-size="13">gọi hàm / phụ thuộc</text>
+</svg>
