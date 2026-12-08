@@ -1,296 +1,193 @@
-
+"""TCP chat connections: acceptor, one receiver thread per connection, sending."""
 import socket
-import config
 import threading
-import os
+
+import config
+from chat import messaging
+from network.protocol import send_message, read_message
+from transfer.file_transfer import receive_file
+from utils.helpers import safe_print, info
 
 connections_lock = threading.Lock()
+connections = {}  # username -> socket of the chat connection
+send_locks = {}   # username -> lock so two threads never write to one socket at once
 
-connections = {}
-send_locks = {}
-
-chat_history = {}
-
-unread_message = {}
-current_chat = None
-
-def set_current_chat(username):
-    global current_chat
-    current_chat = username
 
 def add_connection(username, conn):
     with connections_lock:
         connections[username] = conn
-        send_locks[username]= threading.Lock()
+        send_locks[username] = threading.Lock()
 
-def get_send_lock(username):
-    with connections_lock:
-        return send_locks.get(username)
-def handle_client(conn, addr):
-    print(f"Handling client: {addr}")
-
-    username = None
-
-    try:
-        msg_type, message = read_message(conn)
-        if msg_type != "IDENTITY":
-            raise ConnectionError("Missing identity")
-        username = message
-        add_connection(username,conn)
-        print(f"{username} connected!")
-        while True:
-            msg_type, message = read_message(conn)
-            if msg_type == "MSG":
-                save_message(username, message)
-                print(f"[{username}]: {message}")
-            elif msg_type == "FILE":
-                filename, size = message.split("|", 1)
-                receive_file(conn, filename, int(size))
-
-    except ConnectionError:
-        print(f"Client disconnected: {username or addr}")
-
-    finally:
-        with connections_lock:
-            if username and connections.get(username) is conn:
-                connections.pop(username, None)
-                send_locks.pop(username, None)
-
-        conn.close()
-
-
-def start_tcp_server():
-    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-
-    server.bind(("0.0.0.0", config.TCP_PORT))
-    server.listen()
-
-    print(f"Listening on TCP port {config.TCP_PORT}")
-
-    while True:
-        conn, addr = server.accept()
-
-        thread = threading.Thread(
-            target=handle_client,
-            args=(conn, addr)
-        )
-
-        thread.start()
-
-
-def connect_to_peer(username, ip, port):
-    client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-
-    client.connect((ip, port))
-
-    send_message(client, config.USERNAME, "IDENTITY")
-
-    add_connection(username, client)
-
-    thread = threading.Thread(target=receiver_from_peer, args=(username, client), daemon=True)
-    thread.start()
-
-    print(f"Connected to {username} at {ip}:{port}")
-    return client
 
 def get_connection(username):
     with connections_lock:
         return connections.get(username)
 
-def send_to_peer(username, message):
-    conn = get_connection(username)
-    lock = get_send_lock(username)
 
-    if conn is None or lock is None:
-        print(f"Not connected to {username}")
+def is_connected(username):
+    return get_connection(username) is not None
+
+
+def _remove_connection(username, conn):
+    """Unregister conn. Returns True if it was the active connection for username."""
+    with connections_lock:
+        if connections.get(username) is conn:
+            del connections[username]
+            send_locks.pop(username, None)
+            return True
+        return False
+
+
+def _close_socket(conn):
+    try:
+        conn.shutdown(socket.SHUT_RDWR)  # wakes up a thread blocked in recv()
+    except OSError:
+        pass
+    conn.close()
+
+
+# ---------- server side ----------
+
+def create_tcp_server(port):
+    """Create the listening socket. Raises OSError if the port is in use."""
+    server = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    server.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+    server.bind(("0.0.0.0", port))
+    server.listen()
+    return server
+
+
+def accept_loop(server):
+    """TCP acceptor thread: start a receiver thread for each new connection."""
+    while True:
+        try:
+            conn, addr = server.accept()
+        except OSError:
+            break  # server socket closed
+        threading.Thread(target=handle_incoming, args=(conn, addr), daemon=True).start()
+
+
+def handle_incoming(conn, addr):
+    """The first message decides the kind of connection: chat or file."""
+    try:
+        conn.settimeout(config.CONNECT_TIMEOUT)
+        msg_type, payload = read_message(conn)
+    except OSError:
+        conn.close()
         return
 
-    try:
-        with lock:
-            send_message(conn, message)
-
-        save_sent_message(username, message)
-
-    except (ConnectionError, OSError) as e:
-        print(f"Failed to send message to {username}: {e}")
-
-        with connections_lock:
-            if connections.get(username) is conn:
-                connections.pop(username, None)
-                send_locks.pop(username, None)
-
+    if msg_type == "IDENTITY":
+        username = payload.strip()
+        if not username or "|" in username or username == config.USERNAME:
+            conn.close()
+            return
+        conn.settimeout(None)
+        add_connection(username, conn)
+        info(f"{username} connected to you ({addr[0]}). Type /chat {username} to reply.")
+        receive_loop(username, conn)
+    elif msg_type == "FILE":
+        receive_file(conn, payload)
+    else:
         conn.close()
 
-def send_message(conn, message, msg_type="MSG"):
-    body = message.encode("utf-8")
-    header = (f"{msg_type}|{len(body)}|").encode("utf-8")
-    conn.sendall(header + body)
 
-def read_exact(conn,size):
-    data = b""
-    while len(data) < size:
-        chunk = conn.recv(size-len(data))
-        if not chunk:
-            raise ConnectionError("Disconnected")
-        data += chunk
-    return data
+# ---------- client side ----------
 
-def read_message(conn):
-    header = b""
-    while header.find(b"|")<0:
-        chunk = conn.recv(1)
-        if not chunk:
-            raise ConnectionError("Disconnected")
-        header += chunk
-    first = header.find(b"|")
-    while header.find(b"|",first+1)<0:
-        chunk = conn.recv(1)
-        if not chunk:
-            raise ConnectionError("Disconnected")
-        header += chunk
-    second = header.find(b"|",first+1)
-    text = header.decode("utf-8")
-    parts = text.split("|")
-    msg_type = parts[0]
-    length = int(parts[1])
-    body = read_exact(conn, length)
-    message = body.decode("utf-8")
-    return msg_type, message
+def connect_to_peer(username, ip, port):
+    """Open a chat connection. Raises OSError if the peer cannot be reached."""
+    client = socket.create_connection((ip, port), timeout=config.CONNECT_TIMEOUT)
+    try:
+        send_message(client, "IDENTITY", config.USERNAME)
+    except OSError:
+        client.close()
+        raise
+    client.settimeout(None)
+    add_connection(username, client)
+    threading.Thread(target=receive_loop, args=(username, client), daemon=True).start()
+    return client
 
-def receiver_from_peer(username,conn):
-    print(f"Receiving message from: {username}")
+
+# ---------- receiving ----------
+
+def receive_loop(username, conn):
+    """TCP receiver thread for one chat connection."""
+    reason = "disconnected"
     try:
         while True:
-            msg_type, message = read_message(conn)
+            msg_type, payload = read_message(conn)
             if msg_type == "MSG":
-                save_message(username, message)
-                print(f"[{username}]: {message}")
-            elif msg_type == "FILE":
-                filename, size = message.split("|", 1)
-                receive_file(conn, filename, int(size))
-    except ConnectionError:
-        print(f"{username} disconnected")
+                _show_incoming(username, payload)
+            elif msg_type == "BYE":
+                reason = "left the chat"
+                break
+            # unknown message types are ignored
+    except OSError:  # ConnectionError, ProtocolError, socket closed
+        pass
     finally:
-        with connections_lock:
-            if connections.get(username) is conn:
-                connections.pop(username, None)
-                send_locks.pop(username, None)
+        was_active = _remove_connection(username, conn)
+        _close_socket(conn)
+        if was_active:  # stay quiet if we closed it ourselves (/leave, /quit)
+            info(f"{username} {reason}.")
+            if messaging.clear_current_chat_if(username):
+                info("Chat closed. Back to the main prompt.")
 
-        conn.close()
-        
 
-def save_message(username, message):
-    with connections_lock:
-        if username not in chat_history:
-            chat_history[username] = []
-        chat_history[username].append({
-            "message":message,
-            "from":username
-        })
-
-        if username != current_chat:
-            if username not in unread_message:
-                unread_message[username] = 0
-
-            unread_message[username] += 1
-        else:
-            unread_message[username] = 0
-
-def save_sent_message(username, message):
-    with connections_lock:
-        if username not in chat_history:
-            chat_history[username] = []
-
-        chat_history[username].append({
-            "message": message,
-            "from": config.USERNAME
-        })
-def mark_as_read(username):
-    with connections_lock:
-        unread_message[username] = 0
-
-def show_chat_history(username):
-    with connections_lock:
-        messages = chat_history.get(username, []).copy()
-
-    print(f"\n--- Chat history with {username} ---")
-
-    if not messages:
-        print("No messages yet.")
+def _show_incoming(username, message):
+    unread = messaging.add_incoming(username, message)
+    if unread == 0:
+        safe_print(f"[{username}] {message}")
     else:
-        for item in messages:
-            print(f"[{item['from']}]: {item['message']}")
-
-    print("-----------------------------------")
+        info(f"New message from {username} ({unread} unread)")
 
 
-def get_unread_count(username):
+# ---------- sending ----------
+
+def send_chat_message(username, message):
+    """Send a chat message. Returns True on success."""
     with connections_lock:
-        return unread_message.get(username, 0)
+        conn = connections.get(username)
+        lock = send_locks.get(username)
 
-def send_file(username, file_path):
-    conn = get_connection(username)
-    lock = get_send_lock(username)
-
-    if conn is None or lock is None:
-        print(f"Not connected to {username}")
-        return
-
-    if not os.path.isfile(file_path):
-        print("File does not exist!")
-        return
-
-    filename = os.path.basename(file_path)
-    file_size = os.path.getsize(file_path)
-
-    metadata = f"{filename}|{file_size}"
+    if conn is None:
+        info(f"Not connected to {username}.")
+        return False
 
     try:
         with lock:
-            send_message(conn, metadata, "FILE")
+            send_message(conn, "MSG", message)
+    except OSError as error:
+        info(f"Failed to send message to {username}: {error}")
+        if _remove_connection(username, conn):
+            _close_socket(conn)
+        if messaging.clear_current_chat_if(username):
+            info("Chat closed. Back to the main prompt.")
+        return False
 
-            sent = 0
-            chunk_size = 4096
+    messaging.add_outgoing(username, message)
+    if messaging.get_current_chat() == username:
+        safe_print(f"[{config.USERNAME}] {message}")
+    else:
+        info(f"Sent to {username}: {message}")
+    return True
 
-            with open(file_path, "rb") as file:
-                while True:
-                    chunk = file.read(chunk_size)
 
-                    if not chunk:
-                        break
+def close_connection(username):
+    """Send BYE and close the chat connection with username."""
+    with connections_lock:
+        conn = connections.pop(username, None)
+        lock = send_locks.pop(username, None)
+    if conn is None:
+        return
+    try:
+        with lock:
+            send_message(conn, "BYE")
+    except OSError:
+        pass
+    _close_socket(conn)
 
-                    conn.sendall(chunk)
-                    sent += len(chunk)
 
-                    if file_size > 0:
-                        progress = sent / file_size * 100
-                        print(
-                            f"\rSending {filename}: {progress:.1f}%",
-                            end=""
-                        )
-
-        print(f"\nFile {filename} sent successfully!")
-
-    except (ConnectionError, OSError) as e:
-        print(f"Failed to send file: {e}")
-
-        with connections_lock:
-            if connections.get(username) is conn:
-                connections.pop(username, None)
-                send_locks.pop(username, None)
-
-        conn.close()
-
-def receive_file(conn, filename, file_size):
-    os.makedirs(config.DOWNLOAD_DIR, exist_ok=True)
-    filename = os.path.basename(filename)
-    destination = os.path.join(config.DOWNLOAD_DIR, filename)
-    remaining = file_size
-    with open(destination, "wb") as output:
-        while remaining:
-            chunk = conn.recv(min(4096, remaining))
-            if not chunk:
-                raise ConnectionError("Disconnected during file transfer")
-            output.write(chunk)
-            remaining -= len(chunk)
-    print(f"Received file: {destination}")
+def close_all_connections():
+    with connections_lock:
+        usernames = list(connections)
+    for username in usernames:
+        close_connection(username)

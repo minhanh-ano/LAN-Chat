@@ -1,133 +1,238 @@
-from prompt_toolkit import PromptSession
-from prompt_toolkit.patch_stdout import patch_stdout
-import config
+import argparse
+import os
+import sys
 import threading
 
-from network.discovery import (
-    broadcast_presence,
-    listen_presence,
-    clean_up_offline_users,
-    show_online_users,
-    get_online_users
-)
+from prompt_toolkit import PromptSession
+from prompt_toolkit.patch_stdout import patch_stdout
 
-from network.connection import (
-    start_tcp_server,
-    connect_to_peer,
-    send_to_peer,
-    get_connection,
-    set_current_chat,
-    mark_as_read,
-    show_chat_history
-)
+import config
+from chat import messaging
+from network import connection, discovery
+from transfer.file_transfer import send_file_async
+from utils.helpers import safe_print, info
+
+HELP_TEXT = """Commands:
+  /list                   Show online users (number, name, IP, status)
+  /chat <name|number>     Open a chat with a user (TCP connection)
+  <any text>              Send a message to the current chat partner
+  /send <file>            Send a file to the current chat partner
+  /msg <name> <text>      Send a message to a connected user without switching
+  /leave                  Close the current chat
+  /status <online|away>   Change your status (sent via UDP)
+  /help                   Show all commands
+  /quit                   Exit the program"""
+
+
+def parse_args():
+    parser = argparse.ArgumentParser(description="LAN Chat & File Sharing")
+    parser.add_argument("--name", required=True, help="your display name")
+    parser.add_argument("--port", type=int, default=config.TCP_PORT,
+                        help=f"TCP port for chat/files (default {config.TCP_PORT})")
+    parser.add_argument("--udp-port", type=int, default=config.UDP_PORT,
+                        help=f"UDP discovery port (default {config.UDP_PORT})")
+    parser.add_argument("--broadcast", default=config.BROADCAST_IP,
+                        help="broadcast address (use 127.255.255.255 to test offline)")
+    args = parser.parse_args()
+
+    name = args.name.strip()
+    if not name or "|" in name or " " in name:
+        parser.error("--name must be non-empty and must not contain '|' or spaces")
+    args.name = name
+    return args
+
+
+# ---------- commands ----------
+
+def cmd_list(_arg):
+    discovery.show_online_users()
+
+
+def cmd_chat(arg):
+    if not arg:
+        info("Usage: /chat <name|number>")
+        return
+
+    username = arg if connection.is_connected(arg) else discovery.resolve_user(arg)
+    if username is None:
+        info(f"No online user '{arg}'. Type /list to see who is online.")
+        return
+    if username == config.USERNAME:
+        info("You cannot chat with yourself.")
+        return
+
+    if not connection.is_connected(username):
+        peer = discovery.get_online_user(username)
+        if peer is None:
+            info(f"{username} is not online.")
+            return
+        try:
+            connection.connect_to_peer(username, peer["ip"], peer["tcp_port"])
+        except OSError as error:
+            info(f"Could not connect to {username}: {error}")
+            return
+        info(f"Connected to {username} ({peer['ip']}:{peer['tcp_port']})")
+
+    unread, messages = messaging.switch_chat(username)
+    if unread:
+        info(f"Switched to {username} — {unread} unread:")
+    else:
+        info(f"Now chatting with {username}")
+    for item in messages:
+        safe_print(f"[{item['from']}] {item['message']}")
+
+
+def cmd_send(arg):
+    partner = messaging.get_current_chat()
+    if partner is None:
+        info("Open a chat first with /chat <name|number>.")
+        return
+    if not arg:
+        info("Usage: /send <file>")
+        return
+
+    path = os.path.expanduser(arg.strip().strip('"').strip("'"))
+    peer = discovery.get_online_user(partner)
+    if peer is None:
+        info(f"{partner} is not online, cannot send the file.")
+        return
+    send_file_async(partner, peer["ip"], peer["tcp_port"], path)
+
+
+def cmd_msg(arg):
+    parts = arg.split(" ", 1)
+    if len(parts) < 2 or not parts[1].strip():
+        info("Usage: /msg <name> <text>")
+        return
+    connection.send_chat_message(parts[0], parts[1])
+
+
+def cmd_leave(_arg):
+    partner = messaging.get_current_chat()
+    if partner is None:
+        info("You are not in a chat.")
+        return
+    messaging.leave_chat()
+    connection.close_connection(partner)
+    info(f"Left the chat with {partner}.")
+
+
+def cmd_status(arg):
+    if arg not in discovery.VALID_STATUSES:
+        info("Usage: /status <online|away>")
+        return
+    config.STATUS = arg
+    discovery.broadcast_now()
+    info(f"Status changed to {arg}")
+
+
+def cmd_help(_arg):
+    safe_print(HELP_TEXT)
+
+
+COMMANDS = {
+    "/list": cmd_list,
+    "/chat": cmd_chat,
+    "/send": cmd_send,
+    "/msg": cmd_msg,
+    "/leave": cmd_leave,
+    "/status": cmd_status,
+    "/help": cmd_help,
+}
+
+
+def handle_line(line):
+    """Run one input line. Returns False when the program should exit."""
+    line = line.strip()
+    if not line:
+        return True
+
+    if line.startswith("/"):
+        safe_print(f"> {line}")  # keep the command visible in the history
+        name, _, arg = line.partition(" ")
+        if name == "/quit":
+            return False
+        handler = COMMANDS.get(name)
+        if handler is None:
+            info(f"Unknown command {name}. Type /help for the list of commands.")
+        else:
+            handler(arg.strip())
+        return True
+
+    # The prompt line is erased after Enter; chat messages are echoed as
+    # "[name] text" by send_chat_message, so no extra echo here.
+    partner = messaging.get_current_chat()
+    if partner is None:
+        safe_print(f"> {line}")
+        info("You are not in a chat. Use /chat <name|number> first (/help for commands).")
+    else:
+        connection.send_chat_message(partner, line)
+    return True
+
+
+def make_prompt():
+    partner = messaging.get_current_chat()
+    return f"[{config.USERNAME} -> {partner}] > " if partner else "> "
+
+
+# ---------- startup ----------
 
 def main():
+    args = parse_args()
+    config.USERNAME = args.name
+    config.TCP_PORT = args.port
+    config.UDP_PORT = args.udp_port
+    config.BROADCAST_IP = args.broadcast
+
+    try:
+        server = connection.create_tcp_server(config.TCP_PORT)
+    except OSError as error:
+        print(f"Cannot listen on TCP port {config.TCP_PORT}: {error}")
+        print("Try another port, e.g. --port 5001")
+        sys.exit(1)
+    try:
+        listener = discovery.create_udp_listener(config.UDP_PORT)
+    except OSError as error:
+        print(f"Cannot listen on UDP port {config.UDP_PORT}: {error}")
+        sys.exit(1)
+
+    threads = [
+        threading.Thread(target=connection.accept_loop, args=(server,), daemon=True),
+        threading.Thread(target=discovery.listen_presence, args=(listener,), daemon=True),
+        threading.Thread(target=discovery.broadcast_presence, daemon=True),
+        threading.Thread(target=discovery.clean_up_offline_users, daemon=True),
+    ]
+    for thread in threads:
+        thread.start()
+
     print("=" * 40)
     print("       LAN CHAT & FILE SHARING")
     print("=" * 40)
+    print(f"Logged in as {config.USERNAME} ({config.STATUS})")
+    info(f"Listening on TCP port {config.TCP_PORT}")
+    info(f"Broadcasting presence on UDP port {config.UDP_PORT} ({config.BROADCAST_IP})")
+    info("Type /help for commands.")
 
-    print(f"Username : {config.USERNAME}")
-    print(f"Status   : {config.STATUS}")
-    print(f"TCP Port : {config.TCP_PORT}")
-    print(f"UDP Port : {config.UDP_PORT}")
-    broadcast_thread = threading.Thread(
-        target=broadcast_presence,
-        daemon=True
-    )
-
-    listen_thread = threading.Thread(
-        target=listen_presence,
-        daemon=True
-    )
-
-    cleanup_thread = threading.Thread(
-        target=clean_up_offline_users,
-        daemon=True
-    )
-
-    tcp_thread = threading.Thread(target=start_tcp_server,daemon=True)
-
-    broadcast_thread.start()
-    listen_thread.start()
-    cleanup_thread.start()
-    tcp_thread.start()
-
-    print("LAN Chat started!")
-
-    session = PromptSession()
-    current_chat = None
+    # erase_when_done: the input line is replaced by the formatted output
+    # ("[Quan] Hi" for messages, "> /list" for commands).
+    session = PromptSession(erase_when_done=True)
     with patch_stdout():
         while True:
-            prompt = f"LAN Chat ({current_chat}) > " if current_chat else "LAN Chat > "
-            command = session.prompt(prompt)
-            if command == "/quit":
-                print("Exiting LAN Chat...")
+            try:
+                line = session.prompt(make_prompt)
+            except KeyboardInterrupt:
+                continue  # Ctrl+C clears the current line
+            except EOFError:
+                break     # Ctrl+D exits
+            if not handle_line(line):
                 break
-            elif command == "/list":
-                show_online_users()
-            elif command == "/help":
-                print("""
-                Available commands:
-                /list  - Show online users
-                /help  - Show available commands
-                /quit  - Exit LAN Chat
-                /status <online|away> - Change your status
-                /leave - Leave current chat
-                /chat <username> - Start chatting with a user
-                """)
-            elif command == "/status":
-                print("Usage: /status <online|away>")
-            elif command.startswith("/status "):
-                status = command.split(" ", 1)[1].strip()
-                if status not in ("online", "away"):
-                    print("Invalid status! Use online or away.")
-                else:
-                    config.STATUS = status
-                    print(f"Status changed to {status}")
-            elif command.startswith("/connect "):
-                username = command.split(" ",1)[1].strip()
-                peer = get_online_users(username)
-                if peer is None:
-                    print(f"User {username} is not online!")
-                else:
-                    connect_to_peer(username,peer["ip"],peer["tcp_port"])
-            elif command.startswith("/chat "):
-                username = command.split(" ",1)[1].strip()
-                if not username:
-                    print("Usage: /chat <username>")
-                elif get_connection(username) is None:
-                    print(f"Not connected to {username}!")
-                else:
-                    current_chat = username
-                    set_current_chat(username)
-                    mark_as_read(username)
-                    show_chat_history(username)
-                    print(f"Started chatting with {username}")
 
-            elif command == "/leave":
-                if current_chat is None:
-                    print("You are not chatting with anyone!")
-                else:
-                    print(f"Left chat with {current_chat}")
-                    current_chat = None
-                    set_current_chat(None)
-            elif command.startswith("/msg "):
-                parts = command.split(" ", 2)
-
-                if len(parts) < 3:
-                    print("Usage: /msg <username> <message>")
-                else:
-                    username = parts[1]
-                    message = parts[2]
-                    send_to_peer(username, message)
-            else:
-                if command.startswith("/"):
-                    print("Unknown command! Type /help for available commands.")
-                elif current_chat is not None:
-                    send_to_peer(current_chat, command)
-                else:
-                    print("Select a peer with /chat <username> before sending a message.")
+        info("Exiting LAN Chat...")
+        connection.close_all_connections()
+        discovery.send_goodbye()
+        server.close()
+        listener.close()
 
 
 if __name__ == "__main__":
-        main()
+    main()
