@@ -154,7 +154,8 @@ def handle_line(line):
             return False
         handler = COMMANDS.get(name)
         if handler is None:
-            info(f"Unknown command {name}. Type /help for the list of commands.")
+            info(f"Unknown command {name}. Commands: /list /chat /send /msg "
+                 f"/leave /status /help /quit (type /help for details).")
         else:
             handler(arg.strip())
         return True
