@@ -4,13 +4,14 @@ import sys
 import threading
 
 from prompt_toolkit import PromptSession
+from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.patch_stdout import patch_stdout
 
 import config
 from chat import messaging
 from network import connection, discovery
 from transfer.file_transfer import send_file_async
-from utils.helpers import safe_print, info
+from utils.helpers import safe_print, info, read_clipboard
 
 HELP_TEXT = """Commands:
   /list                   Show online users (number, name, IP, status)
@@ -186,6 +187,19 @@ def handle_line(line):
     return True
 
 
+def make_key_bindings():
+    """prompt_toolkit ignores Ctrl+V in the Windows console, so paste here."""
+    bindings = KeyBindings()
+
+    @bindings.add("c-v")
+    def _paste(event):
+        text = read_clipboard()
+        if text:
+            event.current_buffer.insert_text(text)
+
+    return bindings
+
+
 def make_prompt():
     partner = messaging.get_current_chat()
     return f"[{config.USERNAME} -> {partner}] > " if partner else "> "
@@ -231,7 +245,7 @@ def main():
 
     # erase_when_done: the input line is replaced by the formatted output
     # ("[Quan] Hi" for messages, "> /list" for commands).
-    session = PromptSession(erase_when_done=True)
+    session = PromptSession(erase_when_done=True, key_bindings=make_key_bindings())
     with patch_stdout():
         while True:
             try:
