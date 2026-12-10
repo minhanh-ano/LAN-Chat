@@ -81,7 +81,7 @@ cd LAN_Chat_Project
 python -m unittest discover tests
 ```
 
-Các test kiểm tra: gửi file, đọc tin chưa đọc của người đã thoát, và đóng cuộc chat
+Các test kiểm tra: đóng khung TCP, gửi file, đọc tin chưa đọc của người đã thoát, và đóng cuộc chat
 khi một người bị timeout.
 
 **Các trường hợp lỗi nên thử**
