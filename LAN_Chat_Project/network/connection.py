@@ -228,6 +228,18 @@ def close_connection(username):
     _close_socket(conn)
 
 
+def drop_connection(username):
+    """Close the chat connection of a peer that went silent (lost network or
+    power). TCP alone may not notice this for many minutes. No BYE is sent."""
+    conn = get_connection(username)
+    if conn is None or not _remove_connection(username, conn):
+        return
+    _close_socket(conn)
+    info(f"{username} disconnected.")
+    if messaging.clear_current_chat_if(username):
+        info("Chat closed. Back to the main prompt.")
+
+
 def close_all_connections():
     with connections_lock:
         usernames = list(connections)

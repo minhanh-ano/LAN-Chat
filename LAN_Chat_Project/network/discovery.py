@@ -9,6 +9,7 @@ import time
 
 import config
 from chat.messaging import get_unread_count
+from network.connection import drop_connection
 from utils.helpers import safe_print, info
 
 VALID_STATUSES = ("online", "away")
@@ -163,7 +164,8 @@ def _on_bye(username):
 
 
 def clean_up_offline_users():
-    """Remove users not heard from for USER_TIMEOUT seconds."""
+    """Remove users not heard from for USER_TIMEOUT seconds and close their
+    chat connection."""
     while True:
         now = time.time()
         gone = []
@@ -174,6 +176,7 @@ def clean_up_offline_users():
                     gone.append(username)
         for username in gone:
             info(f"{username} went offline (timeout)")
+            drop_connection(username)
         time.sleep(1)
 
 
