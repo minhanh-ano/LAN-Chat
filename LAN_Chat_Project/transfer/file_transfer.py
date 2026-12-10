@@ -8,7 +8,7 @@ import config
 from network.protocol import send_message, read_message
 from utils.helpers import info, format_size
 
-PROGRESS_STEP = 25  # print progress every 25%
+PROGRESS_STEP = 10  # print progress every 10%
 
 
 def send_file_async(username, ip, port, file_path):

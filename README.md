@@ -1,7 +1,8 @@
 # LAN Chat & File Sharing
 
 Ứng dụng chat ngang hàng (peer-to-peer) chạy trên console trong mạng LAN, viết bằng
-Python, chỉ dùng hai module chuẩn `socket` và `threading`.
+Python. Phần mạng dùng trực tiếp hai module chuẩn `socket` và `threading`. Thư viện
+ngoài duy nhất là `prompt_toolkit`, dùng để giữ dòng đang gõ không bị tin nhắn đến làm vỡ.
 
 - **UDP** (cổng 9999): tìm người dùng trong mạng và báo trạng thái online/away,
   broadcast mỗi 3 giây.
@@ -62,7 +63,7 @@ File nhận được lưu trong thư mục `LAN_Chat_Project/downloads/`.
 1. Máy A: `python main.py --name Quan`
 2. Máy B: `python main.py --name Minh`
 3. Hai máy đều hiện `[*] ... is online`. Trên máy A gõ `/list`, `/chat Minh`, rồi nhắn tin.
-4. Trong lúc đang chat, gõ `/send <file>`. Tiến độ hiện theo từng mốc 25%.
+4. Trong lúc đang chat, gõ `/send <file>`. Tiến độ hiện theo từng mốc 10%.
 5. Một bên gõ `/status away` thì bên kia hiện `is now away`.
 6. Một bên gõ `/quit` thì bên kia hiện `left the chat` và `went offline`.
 
@@ -73,10 +74,21 @@ python main.py --name Quan --port 5001 --broadcast 127.255.255.255
 python main.py --name Minh --port 5002 --broadcast 127.255.255.255
 ```
 
+**Test tự động**
+
+```bash
+cd LAN_Chat_Project
+python -m unittest discover tests
+```
+
+Các test kiểm tra: gửi file, đọc tin chưa đọc của người đã thoát, và đóng cuộc chat
+khi một người bị timeout.
+
 **Các trường hợp lỗi nên thử**
 
 - `/chat` tới người vừa thoát: hiện thông báo lỗi, chương trình không bị crash.
 - Đóng cửa sổ của một bên (Ctrl+C) khi đang chat: bên kia hiện `disconnected` và quay về prompt chính.
+- Tắt Wi-Fi một máy khi đang chat: sau khoảng 10 giây, bên kia hiện `went offline (timeout)` và đóng cuộc chat.
 - Tắt bên gửi khi đang `/send`: bên nhận xoá file nhận dở.
 - Gõ lệnh sai như `/foo`: hiện danh sách lệnh ngắn gọn.
 
@@ -111,6 +123,7 @@ LAN_Chat_Project/
   network/connection.py      luồng nhận kết nối TCP, luồng nhận tin, gửi tin
   network/protocol.py        đóng khung thông điệp (framing)
   transfer/file_transfer.py  gửi và nhận file
+  tests/                     test tự động
 docs/diagrams/               sơ đồ kiến trúc và mô hình luồng
 docs/report/                 báo cáo đồ án (Word)
 wireshark/                   file bắt gói và ảnh chụp màn hình
