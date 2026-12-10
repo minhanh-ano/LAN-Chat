@@ -3,3 +3,6 @@
 *.py[cod]
 LAN_Chat_Project/downloads/*
 *.zip
+# Word temporary files
+~$*
+~WRL*.tmp
