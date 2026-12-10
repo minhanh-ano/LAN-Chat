@@ -30,6 +30,14 @@ def switch_chat(username):
         return unread, list(messages)
 
 
+def take_unread(username):
+    """Return username's unread messages and mark them read, without
+    changing the current partner."""
+    with _lock:
+        unread = unread_count.pop(username, 0)
+        return chat_history[username][-unread:] if unread else []
+
+
 def leave_chat():
     global current_chat
     with _lock:

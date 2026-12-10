@@ -48,6 +48,18 @@ def cmd_list(_arg):
     discovery.show_online_users()
 
 
+def _show_unread_from_offline(username):
+    """Show messages left by a user we can no longer connect to.
+    Returns True if there were any."""
+    messages = messaging.take_unread(username)
+    if not messages:
+        return False
+    info(f"{username} is offline — {len(messages)} unread:")
+    for item in messages:
+        safe_print(f"[{item['from']}] {item['message']}")
+    return True
+
+
 def cmd_chat(arg):
     if not arg:
         info("Usage: /chat <name|number>")
@@ -55,7 +67,8 @@ def cmd_chat(arg):
 
     username = arg if connection.is_connected(arg) else discovery.resolve_user(arg)
     if username is None:
-        info(f"No online user '{arg}'. Type /list to see who is online.")
+        if not _show_unread_from_offline(arg):
+            info(f"No online user '{arg}'. Type /list to see who is online.")
         return
     if username == config.USERNAME:
         info("You cannot chat with yourself.")
@@ -64,12 +77,14 @@ def cmd_chat(arg):
     if not connection.is_connected(username):
         peer = discovery.get_online_user(username)
         if peer is None:
-            info(f"{username} is not online.")
+            if not _show_unread_from_offline(username):
+                info(f"{username} is not online.")
             return
         try:
             connection.connect_to_peer(username, peer["ip"], peer["tcp_port"])
         except OSError as error:
             info(f"Could not connect to {username}: {error}")
+            _show_unread_from_offline(username)
             return
         info(f"Connected to {username} ({peer['ip']}:{peer['tcp_port']})")
 
