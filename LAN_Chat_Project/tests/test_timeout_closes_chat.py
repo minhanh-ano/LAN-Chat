@@ -37,7 +37,7 @@ class TimeoutClosesChat(unittest.TestCase):
         with contextlib.redirect_stdout(output):
             threading.Thread(target=connection.accept_loop, args=(server,), daemon=True).start()
             # Huy's socket stays open and silent, as after losing Wi-Fi.
-            huy = socket.create_connection(server.getsockname())
+            huy = socket.create_connection(("127.0.0.1", server.getsockname()[1]))
             self.addCleanup(huy.close)
             send_message(huy, "IDENTITY", "Huy")
             self.assertTrue(wait_until(lambda: connection.is_connected("Huy")))

@@ -40,9 +40,9 @@ class UnreadFromOfflineUser(unittest.TestCase):
         self.server = connection.create_tcp_server(0)
         self.addCleanup(self.server.close)
         with contextlib.redirect_stdout(io.StringIO()):
-            acceptor = threading.Thread(target=self._accept_one)
+            acceptor = threading.Thread(target=self._accept_one, daemon=True)
             acceptor.start()
-            with socket.create_connection(self.server.getsockname()) as huy:
+            with socket.create_connection(("127.0.0.1", self.server.getsockname()[1])) as huy:
                 send_message(huy, "IDENTITY", "Huy")
                 send_message(huy, "MSG", "router xong rồi")
                 send_message(huy, "MSG", "mình về nhé")
